@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#111318">
+<title>Remédios — Controlo diário</title>
+<style>
+:root{color-scheme:dark;--bg:#111318;--panel:#1b1f27;--line:#303744;--text:#f4f5f7;--muted:#aab2bf;--accent:#ff8a24;--ok:#49c58a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+main{max-width:900px;margin:auto;padding:20px 16px 48px}header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+h1{font-size:clamp(27px,5vw,38px);margin:8px 0}p{color:var(--muted);line-height:1.45}
+input,button{font:inherit;border-radius:12px;border:1px solid var(--line);padding:12px;background:var(--panel);color:var(--text)}
+button{cursor:pointer}button.primary{background:var(--accent);border-color:var(--accent);color:#171717;font-weight:700}
+section{margin-top:22px}.group{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px;margin:12px 0}
+h2{font-size:20px;margin:0 0 12px;color:var(--accent)}.med{display:flex;align-items:flex-start;gap:12px;padding:12px 0;border-top:1px solid var(--line)}.med:first-of-type{border-top:0}
+.med input{width:24px;height:24px;accent-color:var(--ok);flex:none}.med strong{display:block;font-size:17px}.med small{display:block;color:var(--muted);margin-top:4px}
+.done{opacity:.55}.done strong{text-decoration:line-through}
+#date{min-width:170px}.tools{display:flex;gap:8px;flex-wrap:wrap}.notice{border-left:3px solid var(--accent);padding:10px 12px;background:#24232a;border-radius:8px;color:#e8e4dc}
+footer{color:var(--muted);font-size:13px;margin-top:28px}
+</style>
+</head>
+<body><main>
+<header><div><h1>Controlo de medicação</h1><p>Registo diário das tomas. Confirma sempre as doses e horários na receita e nas etiquetas da farmácia.</p></div><input id="date" type="date" aria-label="Data"></header>
+<div class="tools"><button id="reset">Limpar marcações deste dia</button><button id="export">Exportar registo</button></div>
+<div class="notice" style="margin-top:16px">Este painel é apenas um registo. Não substitui a prescrição médica. Os horários abaixo devem ser confirmados com a receita antes de serem usados.</div>
+<div id="schedule"></div>
+<section class="group"><h2>Medicação SOS</h2><p>Usar apenas quando indicado pelo médico. Regista a toma e respeita o intervalo escrito na receita/etiqueta.</p>
+<div id="sos"></div></section>
+<footer>Os dados ficam guardados apenas neste dispositivo/navegador (armazenamento local). Faz exportações regulares para não perder o histórico.</footer>
+</main>
+<script>
+const routine=[
+["Jejum / manhã",[
+["Dexametasona","8 mg — confirmar a toma em jejum na etiqueta."],
+["Pantoprazol","Confirmar dose e horário na receita."]
+]],
+["Pequeno-almoço",[
+["Cálcio + colecalciferol","1500 mg + 400 UI — confirmar a prescrição."]
+]],
+["Antes do almoço",[
+["Pankreoflat","1 comprimido, conforme etiqueta da farmácia."]
+]],
+["Tarde",[
+["Dexametasona","4 mg — conforme etiqueta da farmácia."]
+]],
+["Antes do jantar",[
+["Pankreoflat","1 comprimido, conforme etiqueta da farmácia."]
+]],
+["Jantar",[
+["Mirtazapina","15 mg — confirmar na receita."],
+["Bisoprolol","2,5 mg — confirmar na receita."],
+["Pantoprazol","Confirmar dose e horário na receita."]
+]],
+["Ao deitar",[
+["Ciamemazina (Tercian)","100 mg — confirmar na receita."]
+]],
+["Segunda, quarta e sexta",[
+["Cotrimoxazol","800/160 mg — 1 comprimido, apenas nestes dias, conforme prescrição."]
+]]
+];
+const sos=[["Paracetamol","1000 mg SOS — intervalo indicado: 8/8 h."],["Metamizol (Dolocalma)","575 mg SOS — intervalo indicado: 12/12 h."],["Metoclopramida","10 mg SOS — intervalo indicado: 8/8 h."],["Ondansetrom","8 mg SOS — intervalo indicado: 12/12 h."],["Sedoxil","SOS — confirmar dose e instrução na etiqueta."]];
+const dateEl=document.querySelector("#date"),schedule=document.querySelector("#schedule");
+const today=()=>new Date().toLocaleDateString("en-CA");
+dateEl.value=today();
+const key=()=> "remedios:"+dateEl.value;
+function read(){try{return JSON.parse(localStorage.getItem(key())||"{}")}catch{return {}}}
+function save(data){localStorage.setItem(key(),JSON.stringify(data))}
+function render(){
+ const state=read();schedule.innerHTML="";
+ routine.forEach(([heading,items],g)=>{
+  const box=document.createElement("section");box.className="group";
+  const h=document.createElement("h2");h.textContent=heading;box.append(h);
+  items.forEach(([name,detail],i)=>{
+   const id=g+"-"+i,wrap=document.createElement("label");wrap.className="med"+(state[id]?" done":"");
+   const cb=document.createElement("input");cb.type="checkbox";cb.checked=!!state[id];cb.addEventListener("change",()=>{const s=read();s[id]=cb.checked?new Date().toLocaleTimeString("pt-PT",{hour:"2-digit",minute:"2-digit"}):false;save(s);render()});
+   const content=document.createElement("span"),strong=document.createElement("strong"),small=document.createElement("small");
+   strong.textContent=name;small.textContent=detail+(state[id]?" · Registado às "+state[id]:"");content.append(strong,small);wrap.append(cb,content);box.append(wrap);
+  });schedule.append(box);
+ });
+ document.querySelector("#sos").innerHTML="";
+ sos.forEach(([name,detail],i)=>{const p=document.createElement("div");p.className="med";const t=document.createElement("span");const b=document.createElement("strong"),s=document.createElement("small");b.textContent=name;s.textContent=detail;t.append(b,s);p.append(t);document.querySelector("#sos").append(p)});
+}
+dateEl.addEventListener("change",render);
+document.querySelector("#reset").addEventListener("click",()=>{if(confirm("Apagar as marcações deste dia?")){localStorage.removeItem(key());render()}});
+document.querySelector("#export").addEventListener("click",()=>{const blob=new Blob([JSON.stringify({date:dateEl.value,records:read()},null,2)],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="registo-medicacao-"+dateEl.value+".json";a.click();URL.revokeObjectURL(a.href)});
+render();
+</script></body></html>
